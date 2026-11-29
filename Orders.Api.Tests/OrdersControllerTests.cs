@@ -32,6 +32,6 @@ public class OrdersControllerTests
         var body = Assert.IsType<OrderResponse>(created.Value);
         Assert.Equal(nameof(OrdersController.Get), created.ActionName);
         Assert.Equal(body.Id, created.RouteValues!["id"]);
-        Assert.Equal(80m, body.AmountDue);
+        Assert.Equal(80m, body.TotalDue);
     }
 }

@@ -21,7 +21,7 @@ public class OrderServiceTests
 
         var saved = Assert.Single(db.Orders);
         Assert.Equal(saved.Id, response.Id);
-        Assert.Equal(190m, response.AmountDue);
+        Assert.Equal(190m, response.TotalDue);
         Assert.Equal("New", response.Status);
         Assert.Equal(("ana@example.com", "Order received"), Assert.Single(notifications.Sent));
     }
