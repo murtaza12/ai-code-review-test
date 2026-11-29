@@ -1,0 +1,14 @@
+Findings
+
+* [P1] Prevent refunds from exceeding the remaining paid amount — [RefundsController.cs (line 39)](https://github.com/murtaza12/ai-code-review-test/blob/feature/order-refunds/Orders.Api/Controllers/RefundsController.cs#L39)
+This checks only whether some balance remains; it never checks that `request.Amount` is positive or no greater than `paid - alreadyRefunded`. A request can refund more than the order’s paid amount, or submit a negative amount that reduces the recorded total and leaves the order refundable.
+* [P1] Serialize concurrent refunds for an order — [RefundsController.cs (line 27)](https://github.com/murtaza12/ai-code-review-test/blob/feature/order-refunds/Orders.Api/Controllers/RefundsController.cs#L27)
+Two requests can both read the same `alreadyRefunded` total, pass the balance check, and call the payment provider before either saves its refund. Together they can exceed the refundable balance. The check and reservation need an atomic strategy, such as a transaction with suitable locking or a concurrency token.
+* [P1] Don’t report provider success without a refund reference — [PaymentGatewayClient.cs (line 24)](https://github.com/murtaza12/ai-code-review-test/blob/feature/order-refunds/Orders.Api/Payments/PaymentGatewayClient.cs#L24)
+A successful response with an empty body or missing `id` becomes `Succeeded = true` with a null reference. The controller then treats it as a decline and skips recording the refund, even though the provider may have processed it. Validate the response and reconcile or record the outcome so provider and database state cannot silently diverge.
+* [P2] Return a failure status when the provider declines — [RefundsController.cs (line 80)](https://github.com/murtaza12/ai-code-review-test/blob/feature/order-refunds/Orders.Api/Controllers/RefundsController.cs#L80)
+A declined refund is returned as HTTP 200. Clients commonly interpret 2xx as success, so this can make failed refunds appear successful. Return an appropriate non-2xx status.
+* [P2] Preserve or version the existing order response field — [OrderResponse.cs (line 7)](https://github.com/murtaza12/ai-code-review-test/blob/feature/order-refunds/Orders.Api/Contracts/OrderResponse.cs#L7)
+Renaming `AmountDue` to `TotalDue` changes the serialized API field and can break existing clients. Keep the existing field or make this change through an explicitly versioned API contract.
+* [P2] Avoid one database query per refund in the recent-refunds endpoint — [RefundsController.cs (line 113)](https://github.com/murtaza12/ai-code-review-test/blob/feature/order-refunds/Orders.Api/Controllers/RefundsController.cs#L113)
+The endpoint loads up to 50 refunds, then issues a separate order query for each one. A join or projection can fetch the summaries in one query and avoid the N+1 pattern.
