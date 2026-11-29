@@ -17,7 +17,13 @@ public sealed class OrderService(AppDbContext db, INotificationService notificat
     public async Task<OrderResponse?> GetAsync(int id, CancellationToken ct = default)
     {
         var order = await db.Orders.AsNoTracking().FirstOrDefaultAsync(o => o.Id == id, ct);
-        return order is null ? null : ToResponse(order);
+        if (order is null)
+        {
+            return null;
+        }
+
+        var refunded = await db.Refunds.Where(r => r.OrderId == id).SumAsync(r => r.Amount, ct);
+        return ToResponse(order, refunded);
     }
 
     public async Task<OrderResponse> CreateAsync(CreateOrderRequest request, CancellationToken ct = default)
@@ -38,9 +44,9 @@ public sealed class OrderService(AppDbContext db, INotificationService notificat
             $"Thanks! Order #{order.Id} is confirmed.",
             ct);
 
-        return ToResponse(order);
+        return ToResponse(order, refunded: 0m);
     }
 
-    private static OrderResponse ToResponse(Order order) =>
-        new(order.Id, order.CustomerEmail, order.Total, DiscountCalculator.AmountDue(order.Total), order.Status);
+    private static OrderResponse ToResponse(Order order, decimal refunded) =>
+        new(order.Id, order.CustomerEmail, order.Total, DiscountCalculator.AmountDue(order.Total), refunded, order.Status);
 }

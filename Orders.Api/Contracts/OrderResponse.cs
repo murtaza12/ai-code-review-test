@@ -4,5 +4,6 @@ public sealed record OrderResponse(
     int Id,
     string CustomerEmail,
     decimal Total,
-    decimal AmountDue,
+    decimal TotalDue,
+    decimal RefundedAmount,
     string Status);
